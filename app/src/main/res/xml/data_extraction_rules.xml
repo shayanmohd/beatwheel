@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing goes to cloud backup. The JSON export in Settings is the backup, under the user's control. -->
+<!-- Nothing goes to cloud backup. The JSON export in Settings is the backup, under the user's control.
+     Device transfer copies everything except the unlock's own file, which the new phone reads back from
+     Google Play. shared_prefs/legacy_owner.xml (earlier buyers) travels with the database. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
         <exclude domain="file" path="." />
+        <exclude domain="file" path="datastore/entitlement.preferences_pb" />
         <exclude domain="database" path="." />
         <exclude domain="sharedpref" path="." />
         <exclude domain="external" path="." />
     </cloud-backup>
-    <device-transfer />
+    <device-transfer>
+        <exclude domain="file" path="datastore/entitlement.preferences_pb" />
+    </device-transfer>
 </data-extraction-rules>

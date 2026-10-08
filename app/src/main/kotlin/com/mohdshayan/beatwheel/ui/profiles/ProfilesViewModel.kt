@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohdshayan.beatwheel.core.music.Transposition
+import com.mohdshayan.beatwheel.core.unlock.FreeTier
 import com.mohdshayan.beatwheel.data.db.CustomTemperament
 import com.mohdshayan.beatwheel.data.db.InstrumentProfile
 import com.mohdshayan.beatwheel.data.repo.ProfileRepository
@@ -23,6 +24,7 @@ sealed interface ProfilesUi {
         val builtIn: List<ProfileRow>,
         val custom: List<ProfileRow>,
         val temperaments: List<CustomTemperament>,
+        val full: Boolean,
     ) : ProfilesUi
 }
 
@@ -31,7 +33,9 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = ServiceLocator.appPrefs
     private val messages = ServiceLocator.messages
 
-    val ui: StateFlow<ProfilesUi> = combine(repo.profiles, repo.temperaments, prefs.activeProfileId) { profiles, temps, activeId ->
+    val ui: StateFlow<ProfilesUi> = combine(
+        repo.profiles, repo.temperaments, prefs.activeProfileId, ServiceLocator.unlock.state,
+    ) { profiles, temps, activeId, unlock ->
         if (profiles.isEmpty()) return@combine ProfilesUi.Loading
         val effectiveActive = profiles.firstOrNull { it.id == activeId }?.id ?: profiles.firstOrNull { it.builtInKey == "chromatic" }?.id
         val rows = profiles.map { p ->
@@ -43,7 +47,7 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
             }
             ProfileRow(p, parts.joinToString(", "), p.id == effectiveActive)
         }
-        ProfilesUi.Loaded(rows.filter { it.profile.builtInKey != null }, rows.filter { it.profile.builtInKey == null }, temps)
+        ProfilesUi.Loaded(rows.filter { it.profile.builtInKey != null }, rows.filter { it.profile.builtInKey == null }, temps, unlock.unlocked)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfilesUi.Loading)
 
     fun select(p: InstrumentProfile) = viewModelScope.launch {
@@ -52,6 +56,10 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun copy(p: InstrumentProfile, onCopied: (Long) -> Unit) = viewModelScope.launch {
+        if (!FreeTier.canCopyProfile(ServiceLocator.unlock.state.value.unlocked)) {
+            messages.show("Copying an instrument is part of the full unlock.")
+            return@launch
+        }
         val id = repo.copy(p)
         messages.show("Profile copied")
         onCopied(id)

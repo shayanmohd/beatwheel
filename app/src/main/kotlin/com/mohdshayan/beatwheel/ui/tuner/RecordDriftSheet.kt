@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mohdshayan.beatwheel.core.unlock.FreeTier
 import com.mohdshayan.beatwheel.data.repo.RecorderState
 import com.mohdshayan.beatwheel.ui.components.DriftChart
 import com.mohdshayan.beatwheel.ui.components.PrimaryButton
@@ -48,10 +49,11 @@ fun RecordDriftSheet(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
     onDiscard: () -> Unit,
+    onNameChange: (String) -> Unit,
 ) {
     val colors = Beatwheel.colors
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var name by rememberSaveable(state.sessionId) { mutableStateOf(state.defaultName) }
+    var name by rememberSaveable(state.sessionId) { mutableStateOf(state.draftName ?: state.defaultName) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -92,14 +94,21 @@ fun RecordDriftSheet(
                 when {
                     state.paused -> "Paused in the background"
                     gaps > 0 -> String.format(Locale.US, "%d readings, paused %d %s in the background", state.readingCount, gaps, if (gaps == 1) "time" else "times")
-                    else -> String.format(Locale.US, "%d readings, up to 60 minutes", state.readingCount)
+                    else -> String.format(Locale.US, "%d readings, up to %d minutes", state.readingCount, state.capMs / 60_000)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.graphite,
             )
+            if (state.capMs == FreeTier.FREE_MAX_MS) {
+                Text("The full unlock records up to 60 minutes.", style = MaterialTheme.typography.bodySmall, color = colors.graphite)
+            }
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it.take(60) },
+                onValueChange = {
+                    name = it.take(60)
+                    // The recorder keeps it, so the automatic save at the length cap uses this name, not the prefilled one.
+                    onNameChange(name)
+                },
                 label = { Text("Session name") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),

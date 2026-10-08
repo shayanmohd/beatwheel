@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -74,7 +75,7 @@ import java.util.Locale
 
 /** Full screen, screen kept on: the disc and the note as large as the display allows. A tap shows the controls for a few seconds. */
 @Composable
-fun StandScreen(onClose: () -> Unit, vm: TunerViewModel = viewModel()) {
+fun StandScreen(onClose: () -> Unit, onOpenUnlock: () -> Unit, vm: TunerViewModel = viewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val readout by vm.readout.collectAsStateWithLifecycle()
     val (meter, requestMic, canAsk) = rememberMicGate(ui, vm)
@@ -174,7 +175,17 @@ fun StandScreen(onClose: () -> Unit, vm: TunerViewModel = viewModel()) {
                         )
                         Text(String.format(Locale.US, "%.1f Hz", e.hz), style = NumeralStyle.copy(fontSize = 20.sp), color = colors.graphite, textAlign = TextAlign.Center)
                     } else if (meter == MeterState.EMPTY) {
-                        Text("Play a note", style = MaterialTheme.typography.headlineMedium, color = colors.graphite, textAlign = TextAlign.Center)
+                        if (ui.meterResting) {
+                            Text(
+                                "Measuring with the drone on is part of the full unlock",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = colors.graphite,
+                                textAlign = TextAlign.Center,
+                            )
+                            TextButton(onClick = onOpenUnlock) { Text("See the full unlock") }
+                        } else {
+                            Text("Play a note", style = MaterialTheme.typography.headlineMedium, color = colors.graphite, textAlign = TextAlign.Center)
+                        }
                     }
                 }
             }

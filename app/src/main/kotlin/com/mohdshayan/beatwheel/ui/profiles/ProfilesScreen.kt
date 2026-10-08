@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -55,6 +56,7 @@ import com.mohdshayan.beatwheel.ui.theme.Beatwheel
 fun ProfilesScreen(
     onEditProfile: (Long) -> Unit,
     onEditTemperament: (Long) -> Unit,
+    onOpenUnlock: () -> Unit,
     vm: ProfilesViewModel = viewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -81,13 +83,18 @@ fun ProfilesScreen(
             is ProfilesUi.Loaded -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 item { GroupLabel("Instruments") }
                 items(state.builtIn, key = { it.profile.id }) { row ->
-                    ProfileListRow(row, vm, onEditProfile, onDelete = null)
+                    ProfileListRow(row, vm, onEditProfile, onDelete = null, full = state.full, onOpenUnlock = onOpenUnlock)
                 }
                 item { GroupLabel("Your profiles") }
                 if (state.custom.isEmpty()) {
                     item {
                         Text(
-                            "Copy any instrument from its menu to change its reference, temperament or range.",
+                            if (state.full) {
+                                "Copy any instrument from its menu to change its reference, temperament or range."
+                            } else {
+                                "Edit any instrument from its menu to change its reference, temperament or range. " +
+                                    "Copies with their own settings are part of the full unlock."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = Beatwheel.colors.graphite,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -95,7 +102,7 @@ fun ProfilesScreen(
                     }
                 }
                 items(state.custom, key = { it.profile.id }) { row ->
-                    ProfileListRow(row, vm, onEditProfile, onDelete = { pendingDelete = it })
+                    ProfileListRow(row, vm, onEditProfile, onDelete = { pendingDelete = it }, full = state.full, onOpenUnlock = onOpenUnlock)
                 }
                 item { GroupLabel("Temperaments") }
                 items(state.temperaments, key = { "t" + it.id }) { t ->
@@ -103,19 +110,34 @@ fun ProfilesScreen(
                 }
                 item {
                     Text(
-                        "Six historical temperaments are built in. Make your own from twelve cents offsets.",
+                        if (state.full) {
+                            "Six historical temperaments are built in. Make your own from twelve cents offsets."
+                        } else {
+                            "Six historical temperaments are built in. Making your own from twelve cents offsets is part of the full unlock."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = Beatwheel.colors.graphite,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
                 item {
-                    SecondaryButton(
-                        "New temperament",
-                        { onEditTemperament(0L) },
-                        icon = Icons.Outlined.Add,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    if (state.full) {
+                        SecondaryButton(
+                            "New temperament",
+                            { onEditTemperament(0L) },
+                            icon = Icons.Outlined.Add,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    } else {
+                        // Two lines, so "(full unlock)" stays readable at large font sizes instead of ending in an ellipsis.
+                        SecondaryButton(
+                            "New temperament (full unlock)",
+                            onOpenUnlock,
+                            icon = Icons.Outlined.Lock,
+                            modifier = Modifier.padding(16.dp),
+                            maxLines = 2,
+                        )
+                    }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }
@@ -158,6 +180,8 @@ private fun ProfileListRow(
     vm: ProfilesViewModel,
     onEdit: (Long) -> Unit,
     onDelete: ((InstrumentProfile) -> Unit)?,
+    full: Boolean,
+    onOpenUnlock: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val colors = Beatwheel.colors
@@ -186,10 +210,17 @@ private fun ProfileListRow(
                     menu = false
                     onEdit(row.profile.id)
                 })
-                DropdownMenuItem(text = { Text("Copy") }, onClick = {
-                    menu = false
-                    vm.copy(row.profile) { onEdit(it) }
-                })
+                if (full) {
+                    DropdownMenuItem(text = { Text("Copy") }, onClick = {
+                        menu = false
+                        vm.copy(row.profile) { onEdit(it) }
+                    })
+                } else {
+                    DropdownMenuItem(text = { Text("Copy (full unlock)") }, onClick = {
+                        menu = false
+                        onOpenUnlock()
+                    })
+                }
                 if (onDelete != null) {
                     DropdownMenuItem(text = { Text("Delete") }, onClick = {
                         menu = false

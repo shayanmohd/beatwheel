@@ -3,6 +3,7 @@ package com.mohdshayan.beatwheel.data.repo
 import com.mohdshayan.beatwheel.audio.AudioEngine
 import com.mohdshayan.beatwheel.core.drift.DriftPoint
 import com.mohdshayan.beatwheel.core.drift.DriftSummary
+import com.mohdshayan.beatwheel.core.unlock.FreeTier
 import com.mohdshayan.beatwheel.data.db.DriftReading
 import com.mohdshayan.beatwheel.data.db.DriftSession
 import com.mohdshayan.beatwheel.data.db.SessionDao
@@ -15,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,12 +34,15 @@ data class RecorderState(
     val readingCount: Int = 0,
     val paused: Boolean = false,
     val defaultName: String = "",
+    val capMs: Long = FreeTier.FULL_MAX_MS,
+    /** What the recording sheet's name field holds, so a save at the cap keeps a name typed before it. */
+    val draftName: String? = null,
 )
 
 /**
  * Records a drift session: ten readings a second while a note sounds, written to Room once a second,
- * for up to 60 minutes. Recording happens only while the tuner is on screen; time spent in the
- * background becomes a gap marker instead of silence pretending to be data.
+ * for up to 5 minutes, or 60 with the full unlock. Recording happens only while the tuner is on screen;
+ * time spent in the background becomes a gap marker instead of silence pretending to be data.
  */
 class DriftRecorder(
     private val engine: AudioEngine,
@@ -47,6 +52,7 @@ class DriftRecorder(
     private val usage: UsageRepository,
     private val messages: UiMessages,
     private val scope: CoroutineScope,
+    private val isFull: () -> Boolean,
 ) {
     private val _state = MutableStateFlow(RecorderState())
     val state: StateFlow<RecorderState> = _state.asStateFlow()
@@ -86,7 +92,10 @@ class DriftRecorder(
                 )
                 buffer.clear()
                 trace.clear()
-                _state.value = RecorderState(active = true, sessionId = id, startedAt = now, defaultName = defaultName)
+                _state.value = RecorderState(
+                    active = true, sessionId = id, startedAt = now, defaultName = defaultName,
+                    capMs = FreeTier.capOnStart(isFull()),
+                )
                 job = scope.launch { loop(id) }
             }
         }
@@ -98,11 +107,14 @@ class DriftRecorder(
         var ticks = 0
         var paused = false
         var count = 0
+        var cap = _state.value.capMs
         while (scope.isActive) {
             delay(100)
             val offset = elapsedMs()
-            if (offset >= MAX_MS) {
-                scope.launch { stopAndSave(null) }
+            cap = FreeTier.nextCap(cap, isFull())
+            if (offset >= cap) {
+                val atFreeCap = cap == FreeTier.FREE_MAX_MS
+                scope.launch { stopAndSave(null, atFreeCap) }
                 return
             }
             val listening = engine.isListening
@@ -128,12 +140,16 @@ class DriftRecorder(
                 ticks++
                 if (ticks % 10 == 0) flush()
                 if (ticks % 3 == 0) {
-                    _state.value = _state.value.copy(
-                        elapsedMs = offset,
-                        trace = ArrayList(trace),
-                        readingCount = count,
-                        paused = paused,
-                    )
+                    // update, so a name typed in the sheet at the same moment is not overwritten.
+                    _state.update {
+                        it.copy(
+                            elapsedMs = offset,
+                            trace = ArrayList(trace),
+                            readingCount = count,
+                            paused = paused,
+                            capMs = cap,
+                        )
+                    }
                 }
             }
         }
@@ -147,8 +163,13 @@ class DriftRecorder(
         withContext(NonCancellable) { dao.insertReadings(batch) }
     }
 
-    /** Stops, writes the summary and returns the saved session id. A null name keeps the prefilled one. */
-    suspend fun stopAndSave(name: String?): Long? {
+    /** The recording sheet reports its name field here while a recording runs. */
+    fun setDraftName(name: String) {
+        _state.update { if (it.active) it.copy(draftName = name) else it }
+    }
+
+    /** Stops, writes the summary and returns the saved session id. A null name keeps the sheet's draft, else the prefilled one. */
+    suspend fun stopAndSave(name: String?, atFreeCap: Boolean = false): Long? {
         val current = _state.value
         if (!current.active) return null
         job?.cancel()
@@ -158,14 +179,14 @@ class DriftRecorder(
             if (_state.value.sessionId != id || !_state.value.active) return null
             flush()
             val session = dao.get(id) ?: return null
-            val finalName = name?.trim()?.takeIf { it.isNotEmpty() } ?: current.defaultName
+            val finalName = (name ?: _state.value.draftName)?.trim()?.takeIf { it.isNotEmpty() } ?: current.defaultName
             dao.update(finalize(session, elapsedMs()).copy(name = finalName))
             trace.clear()
             _state.value = RecorderState()
         }
         prefs.increment(Counter.SESSIONS_SAVED)
         usage.recordSessionSaved()
-        messages.show("Session saved")
+        messages.show(if (atFreeCap) "Session saved. Free recordings stop at 5 minutes." else "Session saved")
         return id
     }
 
@@ -207,9 +228,5 @@ class DriftRecorder(
             if (readings.none { !it.gap }) dao.delete(s.id)
             else dao.update(finalize(s, readings.last().offsetMs))
         }
-    }
-
-    companion object {
-        const val MAX_MS = 60 * 60 * 1000L
     }
 }

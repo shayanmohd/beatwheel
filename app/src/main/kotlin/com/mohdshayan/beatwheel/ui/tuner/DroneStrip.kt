@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -124,7 +125,9 @@ fun DroneStrip(ui: TunerUi, vm: TunerViewModel, expanded: Boolean, onExpandedCha
                 }
             }
 
-            if (ui.drone.playing && ui.drone.onSpeaker && !ui.droneHintShown) {
+            // The hint describes cancellation, which only the full unlock's meter shows. It is not marked shown
+            // while free, so it appears once after unlocking.
+            if (ui.drone.playing && ui.drone.onSpeaker && !ui.droneHintShown && ui.full) {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Headphones, contentDescription = null, tint = colors.graphite, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -135,6 +138,17 @@ fun DroneStrip(ui: TunerUi, vm: TunerViewModel, expanded: Boolean, onExpandedCha
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { vm.dismissDroneHint() }) { Text("Got it") }
+                }
+            } else if (ui.meterResting) {
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.graphite, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Stop the drone and the meter measures again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.ink,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 

@@ -107,7 +107,11 @@ fun SessionsScreen(
                 EmptyState(
                     icon = Icons.AutoMirrored.Outlined.ShowChart,
                     title = "No sessions yet",
-                    body = "Record a held note from Tune. A session charts how far it drifts over a rehearsal, for up to an hour.",
+                    body = if (state.full) {
+                        "Record a held note from Tune. A session charts how far it drifts over a rehearsal, for up to an hour."
+                    } else {
+                        "Record a held note from Tune. A session charts how far it drifts, for up to 5 minutes, or an hour with the full unlock."
+                    },
                     actionLabel = "Record drift",
                     onAction = onRecordDrift,
                     modifier = Modifier.fillMaxSize().padding(padding),

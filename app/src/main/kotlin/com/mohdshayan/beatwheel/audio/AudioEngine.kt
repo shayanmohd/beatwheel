@@ -7,6 +7,7 @@ import com.mohdshayan.beatwheel.core.drone.Waveform
 import com.mohdshayan.beatwheel.core.pitch.Estimate
 import com.mohdshayan.beatwheel.core.pitch.EstimatorConfig
 import com.mohdshayan.beatwheel.core.pitch.PitchEstimator
+import com.mohdshayan.beatwheel.core.unlock.FreeTier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +48,7 @@ class AudioEngine(
     private val sourceFactory: () -> SignalSource,
     private val droneFactory: (onFocusLost: () -> Unit) -> DroneSynth,
     private val scope: CoroutineScope,
+    private val measureWithDrone: () -> Boolean = { true },
 ) {
     private val _reading = MutableStateFlow(Reading.EMPTY)
     val reading: StateFlow<Reading> = _reading.asStateFlow()
@@ -209,7 +211,11 @@ class AudioEngine(
 
                 blocks++
                 if (blocks % 3 == 0) {
-                    _reading.value = Reading(estimate, beats, System.nanoTime())
+                    _reading.value = if (FreeTier.meterPublishes(drone, measureWithDrone())) {
+                        Reading(estimate, beats, System.nanoTime())
+                    } else {
+                        Reading.EMPTY
+                    }
                 }
                 if (blocks % 50 == 0) {
                     silencedBlocks = if (source.isSilencedByOtherApp()) silencedBlocks + 1 else 0

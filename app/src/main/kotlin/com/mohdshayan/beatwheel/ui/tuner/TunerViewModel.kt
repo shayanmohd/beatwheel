@@ -9,6 +9,7 @@ import com.mohdshayan.beatwheel.audio.Reading
 import com.mohdshayan.beatwheel.core.drone.Waveform
 import com.mohdshayan.beatwheel.core.music.Transposition
 import com.mohdshayan.beatwheel.core.music.TuningMath
+import com.mohdshayan.beatwheel.core.unlock.FreeTier
 import com.mohdshayan.beatwheel.data.db.InstrumentProfile
 import com.mohdshayan.beatwheel.data.prefs.Counter
 import com.mohdshayan.beatwheel.data.prefs.DisplayMode
@@ -40,7 +41,11 @@ data class TunerUi(
     val rotateReduced: Boolean = false,
     val droneHintShown: Boolean = true,
     val sensitivity: Float = 0.5f,
-)
+    val full: Boolean = false,
+) {
+    /** Free tier with the drone sounding: the meter publishes no reading until the drone stops. */
+    val meterResting: Boolean get() = drone.playing && !full
+}
 
 private data class Prefs1(val mode: DisplayMode, val drone: DroneSettings, val asked: Boolean, val firstRun: Boolean, val rotate: Boolean)
 
@@ -67,10 +72,10 @@ class TunerViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<TunerUi> = combine(
         combine(tuner.active, profileRepo.profiles) { a, p -> a to p },
         prefsFlow,
-        combine(engine.status, engine.drone) { s, d -> s to d },
+        combine(engine.status, engine.drone, ServiceLocator.unlock.state) { s, d, u -> Triple(s, d, u.unlocked) },
         recorder.state,
         combine(prefs.droneHintShown, prefs.inputSensitivity) { h, s -> h to s },
-    ) { (tuning, profiles), p, (status, drone), rec, (hint, sensitivity) ->
+    ) { (tuning, profiles), p, (status, drone, full), rec, (hint, sensitivity) ->
         TunerUi(
             loading = tuning == null,
             tuning = tuning,
@@ -85,6 +90,7 @@ class TunerViewModel(app: Application) : AndroidViewModel(app) {
             rotateReduced = p.rotate,
             droneHintShown = hint,
             sensitivity = sensitivity,
+            full = full,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUi())
 
@@ -134,6 +140,10 @@ class TunerViewModel(app: Application) : AndroidViewModel(app) {
     fun retryMic() = engine.retry()
 
     fun startDrone() = viewModelScope.launch {
+        if (!FreeTier.canStartDrone(ServiceLocator.unlock.state.value.unlocked, recorder.state.value.active)) {
+            ServiceLocator.messages.show("Stop the recording to start the drone. Recording with the drone on is part of the full unlock.")
+            return@launch
+        }
         val a = tuner.active.value ?: return@launch
         val d = prefs.drone.first()
         if (engine.startDrone(droneHz(a, d), Waveform.fromKey(d.waveform), d.volume)) {
@@ -152,13 +162,21 @@ class TunerViewModel(app: Application) : AndroidViewModel(app) {
     fun setDroneWaveform(w: Waveform) = viewModelScope.launch { prefs.setDroneWaveform(w.key) }
     fun setDroneVolume(v: Float) = viewModelScope.launch { prefs.setDroneVolume(v) }
 
-    fun startRecording() = recorder.start()
+    fun startRecording() {
+        if (!FreeTier.canStartRecording(ServiceLocator.unlock.state.value.unlocked, engine.drone.value.playing)) {
+            ServiceLocator.messages.show("Stop the drone to record. Recording with the drone on is part of the full unlock.")
+            return
+        }
+        recorder.start()
+    }
 
     fun stopAndSave(name: String, onSaved: (Long) -> Unit) = viewModelScope.launch {
         recorder.stopAndSave(name)?.let(onSaved)
     }
 
     fun discardRecording() = recorder.discard()
+
+    fun setDraftName(name: String) = recorder.setDraftName(name)
 
     companion object {
         /** The drone plays the written note the user picked, sounding through the profile's transposition and temperament. */

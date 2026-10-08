@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.mohdshayan.beatwheel.core.drone.Waveform
 import com.mohdshayan.beatwheel.core.music.Temperaments
 import com.mohdshayan.beatwheel.core.music.TuningMath
+import com.mohdshayan.beatwheel.core.unlock.FreeTier
 import com.mohdshayan.beatwheel.data.db.CustomTemperament
 import com.mohdshayan.beatwheel.di.ServiceLocator
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,7 @@ class TemperamentEditorViewModel(app: Application, handle: SavedStateHandle) : A
     private val repo = ServiceLocator.profiles
     private val messages = ServiceLocator.messages
     private val engine = ServiceLocator.audioEngine
+    private val openedWhileFull = ServiceLocator.unlock.state.value.unlocked
 
     private val _form = MutableStateFlow(TemperamentForm())
     val form: StateFlow<TemperamentForm> = _form.asStateFlow()
@@ -84,6 +86,12 @@ class TemperamentEditorViewModel(app: Application, handle: SavedStateHandle) : A
         val f = _form.value
         if (!f.valid) {
             _form.value = f.copy(showErrors = true)
+            return
+        }
+        // Only a new temperament needs the unlock. A form begun while unlocked always saves, and so does an
+        // edit to one already on the phone; this covers a back stack restored after a refund.
+        if (f.id == 0L && !FreeTier.canCreateTemperament(ServiceLocator.unlock.state.value.unlocked, openedWhileFull)) {
+            messages.show("Making your own temperament is part of the full unlock.")
             return
         }
         viewModelScope.launch {
