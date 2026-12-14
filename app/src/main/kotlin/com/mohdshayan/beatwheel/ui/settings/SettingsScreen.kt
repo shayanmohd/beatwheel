@@ -67,12 +67,11 @@ import com.mohdshayan.beatwheel.ui.sessions.IMPORT_MIME_TYPES
 import com.mohdshayan.beatwheel.ui.theme.Beatwheel
 import com.mohdshayan.beatwheel.ui.theme.RadiusSm
 import com.mohdshayan.beatwheel.ui.tuner.beatwheelSliderColors
-import com.mohdshayan.beatwheel.ui.unlock.UnlockStatus
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenUnlock: () -> Unit, vm: SettingsViewModel = viewModel()) {
+fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -150,28 +149,12 @@ fun SettingsScreen(onBack: () -> Unit, onOpenUnlock: () -> Unit, vm: SettingsVie
             GroupLabel("Drone waveform", start = 0.dp)
             Segmented(Waveform.entries.map { it to it.label }, ui.waveform, vm::setWaveform)
 
-            GroupLabel("Full unlock", start = 0.dp)
+            GroupLabel("Your purchase", start = 0.dp)
             Text(
-                when (ui.unlock) {
-                    UnlockStatus.FREE ->
-                        "Tune against the drone, record drift sessions up to 60 minutes, and make your own temperaments and profiles. " +
-                            "One payment, no subscription."
-                    UnlockStatus.PENDING -> "Your payment is pending in Google Play. The full unlock turns on when it is confirmed."
-                    UnlockStatus.PURCHASED -> "On. Bought through Google Play on this Google account."
-                    UnlockStatus.PRIOR -> "On. Included with your earlier purchase of Beatwheel."
-                },
+                "Everything in Beatwheel is included in the price you paid. One price, no ads, no subscription, no in-app purchases. Works offline.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.graphite,
             )
-            if (ui.unlock == UnlockStatus.FREE || ui.unlock == UnlockStatus.PENDING) {
-                Spacer(Modifier.height(12.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SecondaryButton("See the full unlock", onOpenUnlock)
-                    if (ui.unlock == UnlockStatus.FREE) {
-                        TextButton(onClick = { vm.restore() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore purchase") }
-                    }
-                }
-            }
 
             GroupLabel("Your data", start = 0.dp)
             Text(
@@ -229,8 +212,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenUnlock: () -> Unit, vm: SettingsVie
                         "Atkinson Hyperlegible Next, copyright 2020 to 2024 The Atkinson Hyperlegible Next Project Authors.\n\n" +
                         "Both fonts are licensed under the SIL Open Font License, Version 1.1.\n\n" +
                         "Android Jetpack libraries and Kotlin are licensed under the Apache License, Version 2.0.\n\n" +
-                        "Google Play Billing Library and Google Play services are used under the Android Software Development " +
-                        "Kit License. Google DataTransport is licensed under the Apache License, Version 2.0.",
+                        "Google Play services are used under the Android Software Development Kit License.",
                 )
             },
             confirmButton = { TextButton(onClick = { licences = false }) { Text("Close") } },

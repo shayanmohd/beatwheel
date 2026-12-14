@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: exclude everything from auto backup. The unlock's own file is also named: a new
-     phone reads the unlock back from Google Play, never from an old phone's copy. -->
+<!-- Android 11 and older: exclude everything from auto backup. 1.1.0's entitlement file is also named, in case it exists. -->
 <full-backup-content>
     <exclude domain="root" path="." />
     <exclude domain="file" path="." />

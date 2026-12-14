@@ -60,10 +60,18 @@ class ShippingClaimsTest {
     }
 
     @Test
-    fun paidUntilIsUnsetOrPlausible() {
-        val paidUntil = PriorBuyerPolicy.PAID_UNTIL_MS
-        // 0 in 1.1.0; from 1.1.1 on, a moment between 2026-10-02 and 2027-01-01 UTC.
-        assertTrue(paidUntil == 0L || paidUntil in 1_790_899_200_000L until 1_798_761_600_000L)
+    fun everyInstallIsAnOwnerWhileThePaidAppStaysPaid() {
+        // Owner decision 2026-12-15: Beatwheel stays paid, so no install may ever meet a free tier or a price.
+        assertEquals(Long.MAX_VALUE, PriorBuyerPolicy.PAID_UNTIL_MS)
+    }
+
+    @Test
+    fun noBillingIsBundledAndNoPurchaseScreenExists() {
+        // Beatwheel is paid: no Play Billing, no unlock screen, no purchase text in the settings.
+        assertFalse(read("build.gradle.kts").contains("billingclient"))
+        assertFalse(File("src/main/kotlin/com/mohdshayan/beatwheel/ui/unlock").exists())
+        val settings = read("src/main/kotlin/com/mohdshayan/beatwheel/ui/settings/SettingsScreen.kt")
+        for (text in listOf("Restore purchase", "See the full unlock", "Full unlock")) assertFalse(text, text in settings)
     }
 
     @Test
@@ -87,17 +95,8 @@ class ShippingClaimsTest {
     }
 
     @Test
-    fun unlockStateSeesEarlierBuyers() {
-        // Without this seam every earlier buyer would be relocked.
+    fun unlockStateReadsTheOwnerLatch() {
         val locator = read("src/main/kotlin/com/mohdshayan/beatwheel/di/ServiceLocator.kt")
-        assertTrue(Regex("""legacyOwner = \{[^}]*LegacyOwner\.isOwner\(context\)""").containsMatchIn(locator))
-    }
-
-    @Test
-    fun releaseBuildsNeverForceTheUnlock() {
-        val release = read("src/release/kotlin/com/mohdshayan/beatwheel/billing/EntitlementOverride.kt")
-        assertTrue(release.contains("fun forced(): Boolean? = null"))
-        assertFalse(release.contains("SystemProperties"))
-        assertFalse(release.contains("debug.beatwheel.full"))
+        assertTrue(Regex("""isOwner = \{[^}]*LegacyOwner\.isOwner\(context\)""").containsMatchIn(locator))
     }
 }

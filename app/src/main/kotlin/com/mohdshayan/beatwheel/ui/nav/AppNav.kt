@@ -65,7 +65,6 @@ import com.mohdshayan.beatwheel.ui.settings.SettingsScreen
 import com.mohdshayan.beatwheel.ui.stand.StandScreen
 import com.mohdshayan.beatwheel.ui.theme.Beatwheel
 import com.mohdshayan.beatwheel.ui.tuner.TunerScreen
-import com.mohdshayan.beatwheel.ui.unlock.UnlockScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -79,7 +78,6 @@ import kotlin.reflect.KClass
 @Serializable data class SessionDetail(val id: Long)
 @Serializable data class ProfileEditor(val id: Long)
 @Serializable data class TemperamentEditor(val id: Long)
-@Serializable object Unlock
 
 private data class TopLevel(val label: String, val icon: ImageVector, val route: Any, val type: KClass<*>)
 
@@ -102,9 +100,6 @@ private fun NavHostController.goTopLevel(route: Any) = navigate(route) {
     restoreState = true
 }
 
-/** Every way into the unlock screen; Back returns to where the player was. */
-private fun NavHostController.openUnlock() = navigate(Unlock) { launchSingleTop = true }
-
 @Composable
 fun AppNav() {
     val navController = rememberNavController()
@@ -123,20 +118,15 @@ fun AppNav() {
             snackbar.showSnackbar(it)
         }
     }
-    // The review prompt is considered on leaving Tune, once the microphone has stopped. Once the unlock screen
-    // has opened, never for the rest of this visit, so no review sheet lands over the purchase page.
+    // The review prompt is considered on leaving Tune, once the microphone has stopped.
     DisposableEffect(navController) {
         var wasTune = false
-        var unlockOpened = false
         val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, dest, _ ->
-            val isUnlock = dest.hasRoute(Unlock::class)
-            if (isUnlock) unlockOpened = true
-            val isTune = dest.hasRoute(Tune::class) || dest.hasRoute(Stand::class) || isUnlock
-            if (wasTune && !isTune && !unlockOpened) {
+            val isTune = dest.hasRoute(Tune::class) || dest.hasRoute(Stand::class)
+            if (wasTune && !isTune) {
                 scope.launch {
                     delay(1_500)
-                    // The unlock screen may have opened during the wait.
-                    if (!unlockOpened) context.findActivity()?.let { ReviewPrompter.maybePrompt(it) }
+                    context.findActivity()?.let { ReviewPrompter.maybePrompt(it) }
                 }
             }
             wasTune = isTune
@@ -166,13 +156,10 @@ fun AppNav() {
                         onOpenStand = { navController.navigate(Stand) },
                         onManageProfiles = { navController.goTopLevel(Profiles) },
                         onSessionSaved = { id -> navController.navigate(SessionDetail(id)) },
-                        onOpenUnlock = { navController.openUnlock() },
                         openRecorder = route.openRecorder,
                     )
                 }
-                composable<Stand> { entry ->
-                    StandScreen(onClose = { navController.popFrom(entry) }, onOpenUnlock = { navController.openUnlock() })
-                }
+                composable<Stand> { entry -> StandScreen(onClose = { navController.popFrom(entry) }) }
                 composable<Sessions> {
                     SessionsScreen(
                         onOpenSession = { navController.navigate(SessionDetail(it)) },
@@ -189,15 +176,11 @@ fun AppNav() {
                     ProfilesScreen(
                         onEditProfile = { navController.navigate(ProfileEditor(it)) },
                         onEditTemperament = { navController.navigate(TemperamentEditor(it)) },
-                        onOpenUnlock = { navController.openUnlock() },
                     )
                 }
                 composable<ProfileEditor> { entry -> ProfileEditorScreen(onBack = { navController.popFrom(entry) }) }
                 composable<TemperamentEditor> { entry -> TemperamentEditorScreen(onBack = { navController.popFrom(entry) }) }
-                composable<SettingsRoute> { entry ->
-                    SettingsScreen(onBack = { navController.popFrom(entry) }, onOpenUnlock = { navController.openUnlock() })
-                }
-                composable<Unlock> { entry -> UnlockScreen(onBack = { navController.popFrom(entry) }) }
+                composable<SettingsRoute> { entry -> SettingsScreen(onBack = { navController.popFrom(entry) }) }
             }
         }
     }

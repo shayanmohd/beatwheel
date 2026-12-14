@@ -1,7 +1,6 @@
 package com.mohdshayan.beatwheel
 
 import android.app.Application
-import com.mohdshayan.beatwheel.billing.Entitlement
 import com.mohdshayan.beatwheel.billing.LegacyOwner
 import com.mohdshayan.beatwheel.di.ServiceLocator
 import kotlinx.coroutines.launch
@@ -18,17 +17,6 @@ class App : Application() {
             ServiceLocator.profiles.ensureSeeded()
             ServiceLocator.tuner
             ServiceLocator.recorder
-        }
-        // The one notice when Google Play turns a bought unlock off (a refund or another account). The
-        // repository relocks only in that case; an earlier purchase is never relocked.
-        ServiceLocator.unlockScope.launch {
-            var was = Entitlement.UNKNOWN
-            ServiceLocator.unlock.state.collect { s ->
-                if (was == Entitlement.UNLOCKED && s.entitlement == Entitlement.LOCKED && !s.legacyOwner) {
-                    ServiceLocator.messages.show("The full unlock is no longer on this Google account. Everything you made is still here.")
-                }
-                was = s.entitlement
-            }
         }
     }
 }

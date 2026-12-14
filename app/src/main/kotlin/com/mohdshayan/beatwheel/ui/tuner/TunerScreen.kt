@@ -43,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -134,7 +133,6 @@ fun TunerScreen(
     onOpenStand: () -> Unit,
     onManageProfiles: () -> Unit,
     onSessionSaved: (Long) -> Unit,
-    onOpenUnlock: () -> Unit,
     openRecorder: Boolean = false,
     vm: TunerViewModel = viewModel(),
 ) {
@@ -201,7 +199,7 @@ fun TunerScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         MeterDisplay(ui, vm, readout, meter, requestMic, canAskMic, size)
                         Spacer(Modifier.height(12.dp))
-                        Readout(ui, readout, meter, onOpenUnlock)
+                        Readout(ui, readout, meter)
                     }
                 }
                 Column(
@@ -228,7 +226,7 @@ fun TunerScreen(
                     Spacer(Modifier.height(4.dp))
                     MeterDisplay(ui, vm, readout, meter, requestMic, canAskMic, size)
                     Spacer(Modifier.height(8.dp))
-                    Readout(ui, readout, meter, onOpenUnlock)
+                    Readout(ui, readout, meter)
                     Spacer(Modifier.height(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Controls(ui, vm, readout, meter, onRecord, droneExpanded) { droneExpanded = it }
@@ -399,7 +397,7 @@ private fun CenterNote(ui: TunerUi, readout: Reading, meter: MeterState, discSiz
     if (e.hasPitch) {
         val written = Transposition.written(e.midi, transposition)
         NoteName(NoteNames.spell(written), NoteLetterStyle.copy(fontSize = letterSp.sp, lineHeight = letterSp.sp), modifier)
-    } else if (meter == MeterState.EMPTY && !ui.meterResting) {
+    } else if (meter == MeterState.EMPTY) {
         val promptSp = minOf(22f, discSize.value * 0.075f) / fontScale
         Text(
             "Play a note",
@@ -412,7 +410,7 @@ private fun CenterNote(ui: TunerUi, readout: Reading, meter: MeterState, discSiz
 }
 
 @Composable
-private fun Readout(ui: TunerUi, readout: Reading, meter: MeterState, onOpenUnlock: () -> Unit) {
+private fun Readout(ui: TunerUi, readout: Reading, meter: MeterState) {
     val e = readout.estimate
     val transposition = ui.tuning?.profile?.transpositionSemitones ?: 0
     Column(
@@ -423,17 +421,6 @@ private fun Readout(ui: TunerUi, readout: Reading, meter: MeterState, onOpenUnlo
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (!e.hasPitch || meter != MeterState.EMPTY) {
-            if (meter == MeterState.EMPTY && ui.meterResting) {
-                Text(
-                    "Measuring with the drone on is part of the full unlock",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                TextButton(onClick = onOpenUnlock) { Text("See the full unlock") }
-                return@Column
-            }
             Text(
                 if (meter == MeterState.EMPTY) "Cents and hertz appear when a note sounds" else " ",
                 style = MaterialTheme.typography.bodyMedium,

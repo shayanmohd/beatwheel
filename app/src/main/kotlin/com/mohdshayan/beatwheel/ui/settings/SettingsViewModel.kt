@@ -10,9 +10,6 @@ import com.mohdshayan.beatwheel.data.prefs.DisplayMode
 import com.mohdshayan.beatwheel.data.prefs.ThemeChoice
 import com.mohdshayan.beatwheel.data.repo.ImportResult
 import com.mohdshayan.beatwheel.di.ServiceLocator
-import com.mohdshayan.beatwheel.ui.unlock.UnlockStatus
-import com.mohdshayan.beatwheel.ui.unlock.restorePurchase
-import com.mohdshayan.beatwheel.ui.unlock.status
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +29,6 @@ data class SettingsUi(
     val counts: Map<Counter, Int> = emptyMap(),
     val profileCount: Int = 0,
     val sessionCount: Int = 0,
-    val unlock: UnlockStatus = UnlockStatus.FREE,
 )
 
 private data class A(val mode: DisplayMode, val rotate: Boolean, val theme: ThemeChoice, val sensitivity: Float, val waveform: Waveform)
@@ -49,9 +45,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         prefs.localCountsEnabled,
         prefs.counts,
         combine(ServiceLocator.database.profileDao().observeCount(), ServiceLocator.sessionDao.observeCount()) { p, s -> p to s },
-        ServiceLocator.unlock.state,
-    ) { a, enabled, counts, (profiles, sessions), unlock ->
-        SettingsUi(true, a.mode, a.rotate, a.theme, a.sensitivity, a.waveform, enabled, counts, profiles, sessions, unlock.status())
+    ) { a, enabled, counts, (profiles, sessions) ->
+        SettingsUi(true, a.mode, a.rotate, a.theme, a.sensitivity, a.waveform, enabled, counts, profiles, sessions)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUi())
 
     private val _error = MutableStateFlow<String?>(null)
@@ -79,8 +74,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun showMessage(text: String) = messages.show(text)
-
-    fun restore() = viewModelScope.launch { restorePurchase() }
 
     fun clearError() {
         _error.value = null

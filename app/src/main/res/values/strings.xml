@@ -1,6 +1,4 @@
 <resources>
     <string name="app_name">Beatwheel</string>
     <string name="privacy_policy_url">https://shayanmohd.github.io/beatwheel/privacy-policy.html</string>
-    <!-- The listing's support address: earlier buyers write here for a promo code. -->
-    <string name="support_email" translatable="false">shayanm2002@gmail.com</string>
 </resources>

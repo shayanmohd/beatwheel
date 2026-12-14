@@ -5,10 +5,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Who keeps the full unlock for having bought the paid app. The switch is permanent, so every branch is pinned. */
+/**
+ * Who keeps the full unlock. Beatwheel stays paid, so since 1.1.1 every install is an owner; the cutoff and 1.1.0's
+ * file and update-gap branches stay pinned because the policy still contains them.
+ */
 class PriorBuyerPolicyTest {
     private val t0 = 1_791_000_000_000L // any install time
-    private val p = 1_792_000_000_000L // a cutoff, as 1.1.1 will set PAID_UNTIL_MS
+    private val p = 1_792_000_000_000L // a sample cutoff, to pin the cutoff branch
     private val hour = 60 * 60 * 1000L
     private val day = 24 * hour
     private val undecided = PriorBuyerRecord(decided = false, owner = false)
@@ -19,6 +22,27 @@ class PriorBuyerPolicyTest {
 
     private fun next(record: PriorBuyerRecord, facts: InstallFacts, paidUntil: Long) =
         PriorBuyerPolicy.next(record, facts, paidUntilMs = paidUntil)
+
+    @Test
+    fun shippedCutoffIsTheEndOfTime() =
+        assertEquals(Long.MAX_VALUE, PriorBuyerPolicy.PAID_UNTIL_MS)
+
+    @Test
+    fun freshInstallNowIsAnOwnerWithTheShippedCutoff() {
+        val now = System.currentTimeMillis()
+        // The default cutoff, as the app runs: no data files, no update gap, installed just now.
+        assertEquals(PriorBuyerRecord(decided = true, owner = true), PriorBuyerPolicy.next(undecided, facts(first = now)))
+    }
+
+    @Test
+    fun everyInstallIsAnOwnerWithTheShippedCutoff() {
+        val now = System.currentTimeMillis()
+        for (record in listOf(undecided, decidedFree)) for (db in listOf(false, true)) for (ds in listOf(false, true)) {
+            for (first in listOf(t0, now, now + 400 * day)) for (gap in listOf(0L, 3 * day)) {
+                assertTrue(PriorBuyerPolicy.next(record, facts(db, ds, first, first + gap)).owner)
+            }
+        }
+    }
 
     @Test
     fun openedOnePointZeroThenUpdatedIsAPriorBuyer() =

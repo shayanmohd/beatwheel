@@ -36,13 +36,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Ask Google Play on every resume, so a completed pending payment, a promo code redeemed in the Play
-        // Store, a refund or a purchase on another phone shows up without a restart.
-        ServiceLocator.unlock.refresh()
-    }
-
     override fun onStop() {
         super.onStop()
         // No audio in the background: the drone stops with the app. Listening stops through the screens' lifecycle.
